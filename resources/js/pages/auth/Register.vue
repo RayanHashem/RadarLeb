@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import InputError from '@/components/InputError.vue';
 import { Link, useForm } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 
 const form = useForm({
     name: '',
@@ -11,6 +11,26 @@ const form = useForm({
     password: '',
     password_confirmation: '',
     confirm_18_and_terms: false,
+});
+
+/*
+ * Pre-fill from /login → "Sign up" hand-off.
+ *
+ * Login.vue's goToSignUp() does `router.visit(route('register'), { method: 'get', data: { name, phone_number } })`
+ * which Inertia sends as ?name=...&phone_number=... query params. Hydrate the
+ * form from those on mount so a user who started typing on /login doesn't have
+ * to retype on /register.
+ *
+ * We do this client-side rather than via server-side props so this works even
+ * when the controller doesn't pass them through (no backend coupling).
+ */
+onMounted(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const prefilledName = params.get('name');
+    const prefilledPhone = params.get('phone_number');
+    if (prefilledName) form.name = prefilledName;
+    if (prefilledPhone) form.phone_number = prefilledPhone;
 });
 
 const dobDisplay = ref('');
@@ -232,11 +252,15 @@ const submit = () => {
                             class="mt-1 form-check-input flex-shrink-0"
                             :tabindex="7"
                         />
-                        <label for="confirm_18_and_terms" class="form-check-label text-white small">
-                            I confirm I'm at least 18 years old and I agree to the
-                            <Link :href="route('terms')" class="text-decoration-underline text-white">Terms</Link>
-                            &amp;
-                            <Link :href="route('privacy')" class="text-decoration-underline text-white">Privacy Policy</Link>.
+                        <label for="confirm_18_and_terms" class="flex-grow-1 form-check-label text-white small mb-0 terms-consent-label">
+                            I confirm I'm at least 18 years old and I agree to&nbsp;<span class="terms-consent-tail"
+                                >the <Link
+                                    :href="route('terms')"
+                                    class="text-decoration-underline text-white terms-privacy-unified-link"
+                                    @click.stop
+                                    >Terms &amp; Privacy Policy</Link
+                                >.</span
+                            >
                         </label>
                     </div>
                     <InputError :message="form.errors.confirm_18_and_terms" variant="material" />
@@ -244,7 +268,7 @@ const submit = () => {
                     <div class="d-flex justify-content-center align-items-center gap-2 mt-2 w-100 auth-button-row">
                         <button
                             class="btn btn-custom-1 btn-custom"
-                            style="font-weight: normal; background-color: #e4787e;"
+                            style="font-weight: normal; background-color: var(--rl-color-coral);"
                             type="submit"
                             :disabled="!canSubmit"
                             :tabindex="8"
@@ -256,7 +280,7 @@ const submit = () => {
                             :href="route('login')"
                             class="btn btn-custom-2 btn-custom"
                             :tabindex="9"
-                            style="background-color: rgb(102, 175, 219);"
+                            style="background-color: var(--rl-color-cyan);"
                         >
                             Sign in
                         </Link>
@@ -266,3 +290,10 @@ const submit = () => {
         </div>
     </section>
 </template>
+
+<style scoped>
+/* Keep “the” + link on one line so it doesn’t stack as “the” / “Terms…” */
+.terms-consent-tail {
+    white-space: nowrap;
+}
+</style>
